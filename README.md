@@ -4,7 +4,7 @@ A real-time, GPU-accelerated 3D raytracer built from scratch in **C++17**, **SDL
 
 ## Screenshot
 
-![Raytracer viewport and Blender-style UI](assets/screenshot.png)
+![Raytracer viewport and Blender-style UI](screenshots/screenshot.png)
 
 ## Table of Contents
 
