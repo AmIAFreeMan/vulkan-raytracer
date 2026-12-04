@@ -2,6 +2,10 @@
 
 A real-time, GPU-accelerated 3D raytracer built from scratch in **C++17**, **SDL2**, and the **Vulkan API**. Instead of traditional rasterization pipelines, this application uses a Vulkan compute shader (`shaders/raytrace.comp`) to evaluate analytic ray-primitive and triangle mesh intersections per pixel, writing directly to swapchain storage images while compositing an interactive Blender-style CAD overlay.
 
+## Screenshot
+
+![Raytracer viewport and Blender-style UI](assets/screenshot.png)
+
 ## Table of Contents
 
 1. [Features](#features)
