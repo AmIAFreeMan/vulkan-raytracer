@@ -18,7 +18,7 @@
 
 const int WINDOW_WIDTH = 1280;
 const int WINDOW_HEIGHT = 720;
-const char* const WINDOW_TITLE = "Vulkan Compute Raytracer - Blender UI";
+const char* const WINDOW_TITLE = "Vulkan Raytracer";
 
 struct QueueFamilyIndices {
     std::optional<uint32_t> computeAndGraphicsFamily;
