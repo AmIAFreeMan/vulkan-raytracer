@@ -1,8 +1,5 @@
-#include "VulkanApp.h"
+#include "app/VulkanApp.h"
 
-/**
- * @brief Creates the Vulkan Swapchain managing image presentation to the window surface.
- */
 void VulkanApp::createSwapChain() {
     VkSurfaceCapabilitiesKHR capabilities;
     vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice, surface, &capabilities);
@@ -58,9 +55,6 @@ void VulkanApp::createSwapChain() {
     swapChainImageFormat = VK_FORMAT_B8G8R8A8_UNORM;
 }
 
-/**
- * @brief Creates image views for each swapchain image.
- */
 void VulkanApp::createImageViews() {
     swapChainImageViews.resize(swapChainImages.size());
 

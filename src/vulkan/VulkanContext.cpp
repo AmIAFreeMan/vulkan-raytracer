@@ -1,8 +1,5 @@
-#include "VulkanApp.h"
+#include "app/VulkanApp.h"
 
-/**
- * @brief Creates the Vulkan instance, fetching necessary SDL instance extensions[cite: 5].
- */
 void VulkanApp::createInstance() {
     unsigned int extensionCount = 0;
     if (!SDL_Vulkan_GetInstanceExtensions(window, &extensionCount, nullptr)) {
@@ -34,18 +31,12 @@ void VulkanApp::createInstance() {
     }
 }
 
-/**
- * @brief Creates the Vulkan window surface using SDL[cite: 5].
- */
 void VulkanApp::createSurface() {
     if (!SDL_Vulkan_CreateSurface(window, instance, &surface)) {
         throw std::runtime_error("Failed to create Vulkan window surface: " + std::string(SDL_GetError()));
     }
 }
 
-/**
- * @brief Finds queue family indices supporting compute, graphics, and presentation[cite: 5].
- */
 QueueFamilyIndices VulkanApp::findQueueFamilies(VkPhysicalDevice deviceToQuery) {
     QueueFamilyIndices indices;
     uint32_t queueFamilyCount = 0;
@@ -56,7 +47,7 @@ QueueFamilyIndices VulkanApp::findQueueFamilies(VkPhysicalDevice deviceToQuery) 
 
     uint32_t i = 0;
     for (const auto& queueFamily : queueFamilies) {
-        if (queueFamily.queueFlags & VK_QUEUE_COMPUTE_BIT && queueFamily.queueFlags & VK_QUEUE_GRAPHICS_BIT) {
+        if ((queueFamily.queueFlags & VK_QUEUE_COMPUTE_BIT) && (queueFamily.queueFlags & VK_QUEUE_GRAPHICS_BIT)) {
             indices.computeAndGraphicsFamily = i;
         }
 
@@ -72,9 +63,6 @@ QueueFamilyIndices VulkanApp::findQueueFamilies(VkPhysicalDevice deviceToQuery) 
     return indices;
 }
 
-/**
- * @brief Selects a suitable physical GPU supporting all required queue families[cite: 5].
- */
 void VulkanApp::pickPhysicalDevice() {
     uint32_t deviceCount = 0;
     vkEnumeratePhysicalDevices(instance, &deviceCount, nullptr);
@@ -98,9 +86,6 @@ void VulkanApp::pickPhysicalDevice() {
     std::cout << "Selected GPU: " << deviceProperties.deviceName << std::endl;
 }
 
-/**
- * @brief Creates the logical Vulkan device and retrieves compute and present queues[cite: 5].
- */
 void VulkanApp::createLogicalDevice() {
     QueueFamilyIndices indices = findQueueFamilies(physicalDevice);
 
@@ -138,9 +123,6 @@ void VulkanApp::createLogicalDevice() {
     vkGetDeviceQueue(device, indices.presentFamily.value(), 0, &presentQueue);
 }
 
-/**
- * @brief Master initialization pipeline function that invokes all core Vulkan setup routines sequentially.
- */
 void VulkanApp::initVulkan() {
     createInstance();
     createSurface();
@@ -149,6 +131,8 @@ void VulkanApp::initVulkan() {
     createSwapChain();
     createImageViews();
     createSceneBuffer();
+    createTriangleBuffer();
+    createUIBuffer();
     createDescriptorSetLayout();
     createComputePipeline();
     createDescriptorPool();

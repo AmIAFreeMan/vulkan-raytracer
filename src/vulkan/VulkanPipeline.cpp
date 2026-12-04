@@ -1,24 +1,5 @@
-#include "VulkanApp.h"
+#include "app/VulkanApp.h"
 
-/**
- * @brief Helper utility to read binary shader SPIR-V files from disk.
- */
-static std::vector<char> readFile(const std::string& filename) {
-    std::ifstream file(filename, std::ios::ate | std::ios::binary);
-    if (!file.is_open()) {
-        throw std::runtime_error("Failed to open shader file: " + filename);
-    }
-    size_t fileSize = (size_t)file.tellg();
-    std::vector<char> buffer(fileSize);
-    file.seekg(0);
-    file.read(buffer.data(), fileSize);
-    file.close();
-    return buffer;
-}
-
-/**
- * @brief Creates the descriptor set layout binding storage images and storage buffers for compute shaders.
- */
 void VulkanApp::createDescriptorSetLayout() {
     VkDescriptorSetLayoutBinding imageBinding{};
     imageBinding.binding = 0;
@@ -26,17 +7,29 @@ void VulkanApp::createDescriptorSetLayout() {
     imageBinding.descriptorCount = 1;
     imageBinding.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
 
-    VkDescriptorSetLayoutBinding bufferBinding{};
-    bufferBinding.binding = 1;
-    bufferBinding.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-    bufferBinding.descriptorCount = 1;
-    bufferBinding.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+    VkDescriptorSetLayoutBinding sceneBinding{};
+    sceneBinding.binding = 1;
+    sceneBinding.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+    sceneBinding.descriptorCount = 1;
+    sceneBinding.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
 
-    VkDescriptorSetLayoutBinding bindings[] = {imageBinding, bufferBinding};
+    VkDescriptorSetLayoutBinding triBinding{};
+    triBinding.binding = 2;
+    triBinding.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+    triBinding.descriptorCount = 1;
+    triBinding.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+
+    VkDescriptorSetLayoutBinding uiBinding{};
+    uiBinding.binding = 3;
+    uiBinding.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+    uiBinding.descriptorCount = 1;
+    uiBinding.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+
+    VkDescriptorSetLayoutBinding bindings[] = {imageBinding, sceneBinding, triBinding, uiBinding};
 
     VkDescriptorSetLayoutCreateInfo layoutInfo{};
     layoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-    layoutInfo.bindingCount = 2;
+    layoutInfo.bindingCount = 4;
     layoutInfo.pBindings = bindings;
 
     if (vkCreateDescriptorSetLayout(device, &layoutInfo, nullptr, &descriptorSetLayout) != VK_SUCCESS) {
@@ -44,12 +37,28 @@ void VulkanApp::createDescriptorSetLayout() {
     }
 }
 
-/**
- * @brief Loads the compiled compute shader module and creates the compute pipeline and layout.
- */
 void VulkanApp::createComputePipeline() {
-    auto computeShaderCode = readFile("../shaders/raytrace.comp.spv");
-    
+    std::vector<char> computeShaderCode;
+    const std::vector<std::string> candidatePaths = {
+        "shaders/raytrace.comp.spv",
+        "../shaders/raytrace.comp.spv"
+    };
+
+    for (const auto& path : candidatePaths) {
+        std::ifstream file(path, std::ios::ate | std::ios::binary);
+        if (file.is_open()) {
+            size_t fileSize = static_cast<size_t>(file.tellg());
+            computeShaderCode.resize(fileSize);
+            file.seekg(0);
+            file.read(computeShaderCode.data(), static_cast<std::streamsize>(fileSize));
+            break;
+        }
+    }
+
+    if (computeShaderCode.empty()) {
+        throw std::runtime_error("Failed to open shader file: raytrace.comp.spv");
+    }
+
     VkShaderModuleCreateInfo createInfo{};
     createInfo.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
     createInfo.codeSize = computeShaderCode.size();
@@ -87,29 +96,24 @@ void VulkanApp::createComputePipeline() {
     vkDestroyShaderModule(device, computeShaderModule, nullptr);
 }
 
-/**
- * @brief Creates the descriptor pool for allocating storage image and buffer descriptor sets.
- */
 void VulkanApp::createDescriptorPool() {
+    uint32_t imgCount = static_cast<uint32_t>(swapChainImages.size());
     std::vector<VkDescriptorPoolSize> poolSizes = {
-        { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, static_cast<uint32_t>(swapChainImages.size()) },
-        { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, static_cast<uint32_t>(swapChainImages.size()) }
+        { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, imgCount },
+        { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, imgCount * 3 }
     };
 
     VkDescriptorPoolCreateInfo poolInfo{};
     poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
     poolInfo.poolSizeCount = static_cast<uint32_t>(poolSizes.size());
     poolInfo.pPoolSizes = poolSizes.data();
-    poolInfo.maxSets = static_cast<uint32_t>(swapChainImages.size());
+    poolInfo.maxSets = imgCount;
 
     if (vkCreateDescriptorPool(device, &poolInfo, nullptr, &descriptorPool) != VK_SUCCESS) {
         throw std::runtime_error("Failed to create descriptor pool!");
     }
 }
 
-/**
- * @brief Allocates descriptor sets and connects them to swapchain image views and the scene buffer.
- */
 void VulkanApp::createDescriptorSets() {
     std::vector<VkDescriptorSetLayout> layouts(swapChainImages.size(), descriptorSetLayout);
     VkDescriptorSetAllocateInfo allocInfo{};
@@ -129,12 +133,22 @@ void VulkanApp::createDescriptorSets() {
         imageInfo.imageView = swapChainImageViews[i];
         imageInfo.sampler = VK_NULL_HANDLE;
 
-        VkDescriptorBufferInfo bufferInfo{};
-        bufferInfo.buffer = sceneBuffer;
-        bufferInfo.offset = 0;
-        bufferInfo.range = VK_WHOLE_SIZE;
+        VkDescriptorBufferInfo sceneBufInfo{};
+        sceneBufInfo.buffer = sceneBuffer;
+        sceneBufInfo.offset = 0;
+        sceneBufInfo.range = VK_WHOLE_SIZE;
 
-        VkWriteDescriptorSet descriptorWrites[2]{};
+        VkDescriptorBufferInfo triBufInfo{};
+        triBufInfo.buffer = triangleBuffer;
+        triBufInfo.offset = 0;
+        triBufInfo.range = VK_WHOLE_SIZE;
+
+        VkDescriptorBufferInfo uiBufInfo{};
+        uiBufInfo.buffer = uiBuffer;
+        uiBufInfo.offset = 0;
+        uiBufInfo.range = VK_WHOLE_SIZE;
+
+        VkWriteDescriptorSet descriptorWrites[4]{};
 
         descriptorWrites[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
         descriptorWrites[0].dstSet = descriptorSets[i];
@@ -150,8 +164,24 @@ void VulkanApp::createDescriptorSets() {
         descriptorWrites[1].dstArrayElement = 0;
         descriptorWrites[1].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         descriptorWrites[1].descriptorCount = 1;
-        descriptorWrites[1].pBufferInfo = &bufferInfo;
+        descriptorWrites[1].pBufferInfo = &sceneBufInfo;
 
-        vkUpdateDescriptorSets(device, 2, descriptorWrites, 0, nullptr);
+        descriptorWrites[2].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        descriptorWrites[2].dstSet = descriptorSets[i];
+        descriptorWrites[2].dstBinding = 2;
+        descriptorWrites[2].dstArrayElement = 0;
+        descriptorWrites[2].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        descriptorWrites[2].descriptorCount = 1;
+        descriptorWrites[2].pBufferInfo = &triBufInfo;
+
+        descriptorWrites[3].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        descriptorWrites[3].dstSet = descriptorSets[i];
+        descriptorWrites[3].dstBinding = 3;
+        descriptorWrites[3].dstArrayElement = 0;
+        descriptorWrites[3].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        descriptorWrites[3].descriptorCount = 1;
+        descriptorWrites[3].pBufferInfo = &uiBufInfo;
+
+        vkUpdateDescriptorSets(device, 4, descriptorWrites, 0, nullptr);
     }
 }

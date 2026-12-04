@@ -10,38 +10,40 @@
 #include <stdexcept>
 #include <string>
 #include <algorithm>
+#include <fstream>
+#include <memory>
 
-// Application constants for window configuration[cite: 10]
+#include "scene/SceneManager.h"
+#include "ui/BlenderUI.h"
+
 const int WINDOW_WIDTH = 1280;
 const int WINDOW_HEIGHT = 720;
-const char* const WINDOW_TITLE = "Vulkan Compute Raytracer";
+const char* const WINDOW_TITLE = "Vulkan Compute Raytracer - Blender UI";
 
-/**
- * @brief Helper structure to manage Vulkan Queue Family indices (compute/graphics and presentation)[cite: 10].
- */
 struct QueueFamilyIndices {
     std::optional<uint32_t> computeAndGraphicsFamily;
     std::optional<uint32_t> presentFamily;
 
-    /// Verifies if required queue families are found and complete[cite: 10].
     bool isComplete() const {
         return computeAndGraphicsFamily.has_value() && presentFamily.has_value();
     }
 };
 
-/**
- * @brief Core Application Class declaration defining basic Vulkan handles, queue queues, 
- * frame synchronization primitives, and setup routines[cite: 10].
- */
 class VulkanApp {
 public:
     VulkanApp();
     ~VulkanApp();
 
     void run();
+    void updateSceneBuffer();
+    void updateUIOverlay();
+
+    Vector3 cameraPos = {0.0f, 2.0f, -4.0f};
+    float cameraYaw = 0.0f;
+    float cameraPitch = -0.15f;
+    bool isDragging = false;
 
 private:
-    // Window and Core Vulkan Handles[cite: 10]
     SDL_Window* window = nullptr;
     VkInstance instance = VK_NULL_HANDLE;
     VkSurfaceKHR surface = VK_NULL_HANDLE;
@@ -51,15 +53,36 @@ private:
     VkQueue presentQueue = VK_NULL_HANDLE;
     VkSwapchainKHR swapChain = VK_NULL_HANDLE;
     std::vector<VkImage> swapChainImages;
+    std::vector<VkImageView> swapChainImageViews;
     VkFormat swapChainImageFormat;
     VkExtent2D swapChainExtent;
 
-    // Frame Synchronization Primitives[cite: 10]
+    VkPipelineLayout computePipelineLayout = VK_NULL_HANDLE;
+    VkPipeline computePipeline = VK_NULL_HANDLE;
+    VkDescriptorSetLayout descriptorSetLayout = VK_NULL_HANDLE;
+    VkDescriptorPool descriptorPool = VK_NULL_HANDLE;
+    std::vector<VkDescriptorSet> descriptorSets;
+
+    VkCommandPool commandPool = VK_NULL_HANDLE;
+    std::vector<VkCommandBuffer> commandBuffers;
+
+    VkBuffer sceneBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory sceneBufferMemory = VK_NULL_HANDLE;
+
+    VkBuffer triangleBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory triangleBufferMemory = VK_NULL_HANDLE;
+
+    VkBuffer uiBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory uiBufferMemory = VK_NULL_HANDLE;
+
     VkSemaphore imageAvailableSemaphore = VK_NULL_HANDLE;
     VkSemaphore renderFinishedSemaphore = VK_NULL_HANDLE;
     VkFence inFlightFence = VK_NULL_HANDLE;
 
-    // Core Lifecycle & Initialization Methods[cite: 10]
+    SceneManager sceneManager;
+    std::unique_ptr<BlenderUI> ui;
+    UIState uiState;
+
     void initSDL();
     void initWindow();
     void initVulkan();
@@ -69,9 +92,18 @@ private:
     void pickPhysicalDevice();
     void createLogicalDevice();
     void createSwapChain();
+    void createImageViews();
+    void createSceneBuffer();
+    void createTriangleBuffer();
+    void createUIBuffer();
+    void createDescriptorSetLayout();
+    void createComputePipeline();
+    void createDescriptorPool();
+    void createDescriptorSets();
+    void createCommandPool();
+    void createCommandBuffers();
     void createSyncObjects();
 
-    // Frame Loop & Cleanup Methods[cite: 10]
     void drawFrame();
     void cleanup();
 };

@@ -1,8 +1,5 @@
-#include "VulkanApp.h"
+#include "app/VulkanApp.h"
 
-/**
- * @brief Creates the command pool for command buffer allocation.
- */
 void VulkanApp::createCommandPool() {
     QueueFamilyIndices queueFamilyIndices = findQueueFamilies(physicalDevice);
 
@@ -16,9 +13,6 @@ void VulkanApp::createCommandPool() {
     }
 }
 
-/**
- * @brief Allocates and records command buffers for compute dispatches and image layout barriers.
- */
 void VulkanApp::createCommandBuffers() {
     commandBuffers.resize(swapChainImages.size());
 
@@ -43,7 +37,6 @@ void VulkanApp::createCommandBuffers() {
         vkCmdBindPipeline(commandBuffers[i], VK_PIPELINE_BIND_POINT_COMPUTE, computePipeline);
         vkCmdBindDescriptorSets(commandBuffers[i], VK_PIPELINE_BIND_POINT_COMPUTE, computePipelineLayout, 0, 1, &descriptorSets[i], 0, nullptr);
 
-        // Transition image layout to GENERAL for compute writes
         VkImageMemoryBarrier barrierToGeneral{};
         barrierToGeneral.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
         barrierToGeneral.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
@@ -59,13 +52,11 @@ void VulkanApp::createCommandBuffers() {
         barrierToGeneral.srcAccessMask = 0;
         barrierToGeneral.dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
 
-        vkCmdPipelineBarrier(commandBuffers[i], VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 
+        vkCmdPipelineBarrier(commandBuffers[i], VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
             0, 0, nullptr, 0, nullptr, 1, &barrierToGeneral);
 
-        // Dispatch compute raytracer work groups
         vkCmdDispatch(commandBuffers[i], (swapChainExtent.width + 15) / 16, (swapChainExtent.height + 15) / 16, 1);
 
-        // Transition image layout to PRESENT_SRC for display
         VkImageMemoryBarrier barrierToPresent{};
         barrierToPresent.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
         barrierToPresent.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
@@ -81,7 +72,7 @@ void VulkanApp::createCommandBuffers() {
         barrierToPresent.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
         barrierToPresent.dstAccessMask = 0;
 
-        vkCmdPipelineBarrier(commandBuffers[i], VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 
+        vkCmdPipelineBarrier(commandBuffers[i], VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
             0, 0, nullptr, 0, nullptr, 1, &barrierToPresent);
 
         if (vkEndCommandBuffer(commandBuffers[i]) != VK_SUCCESS) {
@@ -90,9 +81,6 @@ void VulkanApp::createCommandBuffers() {
     }
 }
 
-/**
- * @brief Creates synchronization objects (semaphores and fences).
- */
 void VulkanApp::createSyncObjects() {
     VkSemaphoreCreateInfo semaphoreInfo{};
     semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
@@ -108,9 +96,6 @@ void VulkanApp::createSyncObjects() {
     }
 }
 
-/**
- * @brief Submits command buffers and presents the rendered frame to the screen.
- */
 void VulkanApp::drawFrame() {
     vkWaitForFences(device, 1, &inFlightFence, VK_TRUE, UINT64_MAX);
     vkResetFences(device, 1, &inFlightFence);
